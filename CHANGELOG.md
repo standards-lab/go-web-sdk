@@ -6,6 +6,22 @@ All notable changes to `github.com/standards-lab/go-web-sdk` are documented here
 
 ## [Unreleased]
 
+### Changed
+
+- Each package's unit tests sit in its `test/` directory as an external test package
+  (`<pkg>/test/*_test.go`), `upload/uploadtest`'s and `webtest`'s included; the root package's
+  are in `test/`. `upload`'s structured-field test vectors moved with them, to
+  `upload/test/testdata/`. No exported API changes.
+- The repository's check runs as step scripts in `scripts/check/` (`go.sh`, `lints.sh`), which
+  `mise run check` runs in turn.
+- Agent tasks live in `.agent/mise-tasks/`, loaded only by the `agent` profile
+  (`mise.agent.toml`, under `MISE_ENV=agent`): one task per check step, and `test`, `vet`, and
+  `lint`. A person's tasks are unchanged but for the inline `build`, `test`, `vet`, and `lint`,
+  which go.
+- `mise run currency` and `mise run upgrade` run the shared `scripts/currency.sh`, the script
+  go-core's and go-database's run. The upload draft-revision report moves to
+  `scripts/draft-revision.sh`, which `mise run currency` runs after it.
+
 ## [v0.20.0] - 2026-11-28
 
 ### Added

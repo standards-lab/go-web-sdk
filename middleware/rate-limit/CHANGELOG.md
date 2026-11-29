@@ -17,6 +17,8 @@ only; the base module keeps its own.
   requirement, adds `web.NewClient`, package `upload`, and `web.EventStream`, and has
   `Server.Start` carry the run context into each request's context as a value, not as its
   parent. The middleware's own behavior is unchanged.
+- The middleware's tests sit in `middleware/rate-limit/test/` as an external test package. No
+  exported API changes.
 
 ## [v0.5.0] - 2026-11-11
 
