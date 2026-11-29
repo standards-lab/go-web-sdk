@@ -2,7 +2,7 @@
 task.run_auto_install = false
 
 [tools]
-"github:standards-lab/claude-plugins" = { version = "0.24.1", version_prefix = "marathon/v" }
+"github:standards-lab/claude-plugins" = { version = "0.25.0", version_prefix = "marathon/v" }
 go = "1.27.4"
 golangci-lint = "2.15.0"
 jq = "1.8.2"
@@ -10,6 +10,8 @@ jq = "1.8.2"
 # See architecture/standards/go-elemental/principles/release-and-ci.md
 [env]
 GO_MODULES = ". middleware/rate-limit"
+HOLDS = '''
+'''
 
 [tasks.check]
 description = "Build, vet, format, fix, tidy, test, and lint every module, then run lint-context and lint-references; writes nothing"
@@ -41,26 +43,9 @@ done
 exit "$fail"
 '''
 
-[tasks.currency]
-description = "Report every requirement, Go version, tool, action pin, and the upload draft revision behind its latest; writes nothing"
-run = "scripts/currency.sh"
-
 [tasks.upgrade]
-description = "Upgrade every module's go directive (to the current Go minor, with no toolchain line) and direct requirements and the local mise tools to their latest, rewriting go.mod and mise.toml"
-run = '''
-set -eu
-export GOWORK=off
-go_minor=$(mise latest go | cut -d. -f1,2)
-for mod in $GO_MODULES; do
-  cd "$MISE_PROJECT_ROOT/$mod"
-  go mod edit -go="$go_minor" -toolchain=none
-  direct=$(go mod edit -json | jq -r '.Require[]? | select(.Indirect | not) | .Path')
-  [ -z "$direct" ] || go get $(printf '%s@latest ' $direct)
-  go mod tidy
-done
-cd "$MISE_PROJECT_ROOT"
-mise upgrade --bump --local
-'''
+description = "Bump the mise tools, then each module's go directive (to the current Go minor, with no toolchain line) and direct requirements, with a tidy, then the action pins, to their latest, but a held one; rewrites mise.toml, go.mod, go.sum, and the workflows"
+run = "scripts/currency.sh upgrade"
 
 [tasks.build]
 description = "Build every module standalone with the workspace off (GOWORK=off), resolving its pins the way a consumer does"
