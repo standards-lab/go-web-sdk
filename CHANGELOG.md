@@ -6,8 +6,15 @@ All notable changes to `github.com/standards-lab/go-web-sdk` are documented here
 
 ## [Unreleased]
 
+## [v0.21.0] - 2026-12-02
+
 ### Changed
 
+- `upload.Handler` takes a creation that carries no `Content-Type` and keeps
+  `application/octet-stream` as the file's media type, which RFC 9110 §8.3 lets a recipient
+  assume; draft-16 doesn't require the field. Browsers give some files no type, so a browser
+  client sends such a creation without one, as `upload.Client.Create` does for an empty media
+  type. A `Content-Type` that isn't a type/subtype media type is still answered 415.
 - The `go-core` requirement is v0.15.0, which adds `event.EncodeJSON` and `event.DecodeJSON`, the
   CloudEvents JSON format, and makes no breaking change.
 - Each package's unit tests sit in its `test/` directory as an external test package
@@ -671,7 +678,8 @@ standard library and `github.com/standards-lab/go-core v0.1.0`.
   handler at error before the panic continues, and wraps the `ResponseWriter` so the recorded
   status, `http.ResponseController`, and `io.ReaderFrom` all keep working.
 
-[Unreleased]: https://github.com/standards-lab/go-web-sdk/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/standards-lab/go-web-sdk/compare/v0.21.0...HEAD
+[v0.21.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.20.0...v0.21.0
 [v0.20.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.19.0...v0.20.0
 [v0.19.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.18.0...v0.19.0
 [v0.18.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.17.0...v0.18.0

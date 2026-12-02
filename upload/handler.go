@@ -29,6 +29,7 @@ const (
 	statusUploadResumptionSupported = 104
 
 	partialUpload = "application/partial-upload"
+	octetStream   = "application/octet-stream"
 
 	problemMismatchingOffset  = "https://iana.org/assignments/http-problem-types#mismatching-upload-offset"
 	problemInconsistentLength = "https://iana.org/assignments/http-problem-types#inconsistent-upload-length"
@@ -52,6 +53,11 @@ const (
 // against it. A creation's content counts toward the upload only when a
 // Content-Digest covers it or the creation completes the upload, whose
 // Repr-Digest then covers it.
+//
+// A creation's Content-Type is the file's media type, kept as sent. A
+// creation without one is kept as application/octet-stream, which RFC 9110
+// §8.3 lets a recipient assume; one that is not a type/subtype media type
+// is answered 415.
 //
 // The handler holds no lock of its own. Two requests appending at one
 // offset, whichever replicas serve them, are settled by the Store's
@@ -98,7 +104,8 @@ type Handler struct {
 // File is what the handler kept of an upload that completed, for
 // [Handler.Complete]: its identifier; the Content-Type, Repr-Digest
 // SHA-256 in lowercase hex, and Content-Disposition file name its creation
-// carried; and its length.
+// carried, the media type application/octet-stream when it carried no
+// Content-Type; and its length.
 type File struct {
 	ID        string
 	MediaType string
@@ -487,7 +494,7 @@ func checkDigest(r *http.Request, chunk []byte) (bool, error) {
 func fileType(r *http.Request) (string, error) {
 	ct := r.Header.Get("Content-Type")
 	if ct == "" {
-		return "", &web.UploadError{Header: "Content-Type", Reason: "the creation requires the file's Content-Type"}
+		return octetStream, nil
 	}
 	mt, _, err := mime.ParseMediaType(ct)
 	if err != nil || !strings.Contains(mt, "/") {
