@@ -10,10 +10,10 @@ only; the base module keeps its own.
 
 ### Changed
 
-- **Breaking:** The `go-core` requirement is v0.14.0, which pulls v0.13.0's raise break into
+- **Breaking:** The `go-core` requirement is v0.15.0, which pulls v0.13.0's raise break into
   every importer's build: `EventKind.Raise` takes a trailing `event.RaiseOptions`. The
-  middleware doesn't call it.
-- **Breaking:** The `go-web-sdk` requirement is v0.20.0, which carries the same go-core
+  middleware doesn't call it. v0.15.0 also adds `event.EncodeJSON` and `event.DecodeJSON`.
+- **Breaking:** The `go-web-sdk` requirement is v0.20.0, which carries the go-core v0.14.0
   requirement, adds `web.NewClient`, package `upload`, and `web.EventStream`, and has
   `Server.Start` carry the run context into each request's context as a value, not as its
   parent. The middleware's own behavior is unchanged.

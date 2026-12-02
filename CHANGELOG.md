@@ -8,6 +8,8 @@ All notable changes to `github.com/standards-lab/go-web-sdk` are documented here
 
 ### Changed
 
+- The `go-core` requirement is v0.15.0, which adds `event.EncodeJSON` and `event.DecodeJSON`, the
+  CloudEvents JSON format, and makes no breaking change.
 - Each package's unit tests sit in its `test/` directory as an external test package
   (`<pkg>/test/*_test.go`), `upload/uploadtest`'s and `webtest`'s included; the root package's
   are in `test/`. `upload`'s structured-field test vectors moved with them, to
