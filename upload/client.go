@@ -60,8 +60,9 @@ type Resource struct {
 
 // Create creates the upload resource for content at target, the URL the
 // server's creating POST is served at, and returns it with nothing of the
-// file sent yet. mediaType is the file's Content-Type, and name, when not
-// empty, its Content-Disposition file name.
+// file sent yet. mediaType and name, each when not empty, are the file's
+// Content-Type and its Content-Disposition file name; without a
+// Content-Type, [Handler] keeps the file as application/octet-stream.
 //
 // Create reads content from its start to its end for the SHA-256 the
 // creation's Repr-Digest carries and the length its Upload-Length carries;

@@ -202,6 +202,24 @@ func TestClientEmptyFile(t *testing.T) {
 	wantFile(t, done, []byte{})
 }
 
+func TestClientWithoutMediaType(t *testing.T) {
+	done := &completions{}
+	srv := httptest.NewServer(handlerLimited(16, done))
+	defer srv.Close()
+	ctx := bounded(t)
+	file := fileOf(3)
+	r, err := client(srv).Create(ctx, srv.URL+prefix, "", "", bytes.NewReader(file))
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	res, err := r.Send(ctx)
+	wantStored(t, res, err)
+	wantFile(t, done, file)
+	if f := done.all()[0]; f.MediaType != "application/octet-stream" {
+		t.Errorf("Complete got type %q, want application/octet-stream", f.MediaType)
+	}
+}
+
 func TestClientChunks(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
