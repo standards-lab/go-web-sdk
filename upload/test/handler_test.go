@@ -379,7 +379,8 @@ func TestCreateRefusals(t *testing.T) {
 		{"no Upload-Complete", func(r *http.Request) { r.Header.Del("Upload-Complete") }, http.StatusBadRequest, ""},
 		{"invalid Upload-Complete", func(r *http.Request) { r.Header.Set("Upload-Complete", "yes") }, http.StatusBadRequest, ""},
 		{"no Repr-Digest", func(r *http.Request) { r.Header.Del("Repr-Digest") }, http.StatusBadRequest, ""},
-		{"no Content-Type", func(r *http.Request) { r.Header.Del("Content-Type") }, http.StatusUnsupportedMediaType, ""},
+		{"Content-Type not a type/subtype", func(r *http.Request) { r.Header.Set("Content-Type", "pdf") }, http.StatusUnsupportedMediaType, ""},
+		{"Content-Type that does not parse", func(r *http.Request) { r.Header.Set("Content-Type", "application/pdf; =") }, http.StatusUnsupportedMediaType, ""},
 		{"Content-Encoding", func(r *http.Request) { r.Header.Set("Content-Encoding", "gzip") }, http.StatusUnsupportedMediaType, ""},
 		{"declared too large", func(r *http.Request) {
 			r.Body = io.NopCloser(bytes.NewReader(make([]byte, chunkSize+1)))
@@ -446,6 +447,28 @@ func TestCreateComplete(t *testing.T) {
 		t.Errorf("Complete read %q, want %q", content, file)
 	}
 	wantGone(t, f, prefix+"/"+got.ID)
+}
+
+func TestCreateWithoutContentType(t *testing.T) {
+	f := newFixture(t)
+	r := creation("?0", nil)
+	r.Header.Del("Content-Type")
+	res := f.serve(r)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("status %d, want 201", res.StatusCode)
+	}
+	if mediaType, _, _, err := f.store.Meta(t.Context(), id(res.Header.Get("Location"))); err != nil || mediaType != "application/octet-stream" {
+		t.Errorf("kept media type %q (%v), want application/octet-stream", mediaType, err)
+	}
+
+	r = creation("?1", wholeFile)
+	r.Header.Del("Content-Type")
+	if res := f.serve(r); res.StatusCode != http.StatusOK {
+		t.Fatalf("completing creation: status %d, want the completion's 200", res.StatusCode)
+	}
+	if files := f.done.all(); len(files) != 1 || files[0].MediaType != "application/octet-stream" {
+		t.Errorf("Complete got %+v, want one file of media type application/octet-stream", files)
+	}
 }
 
 func wantContent(t *testing.T, store upload.Store, id string, want []byte) {

@@ -596,9 +596,9 @@ func TestClientCreationRefused(t *testing.T) {
 	j := &journal{next: handlerLimited(16, &completions{})}
 	srv := httptest.NewServer(j)
 	defer srv.Close()
-	_, err := client(srv).Create(bounded(t), srv.URL+prefix, "", "", bytes.NewReader(fileOf(3)))
+	_, err := client(srv).Create(bounded(t), srv.URL+prefix, "pdf", "", bytes.NewReader(fileOf(3)))
 	if err == nil {
-		t.Fatal("Create without a media type succeeded, want the handler's 415")
+		t.Fatal("Create with a media type that is not a type/subtype succeeded, want the handler's 415")
 	}
 	want := []seen{{Method: http.MethodPost, Interop: strconv.Itoa(upload.InteropVersion), Status: http.StatusUnsupportedMediaType}}
 	if got := j.entries(); !slices.Equal(got, want) {
