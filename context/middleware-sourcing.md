@@ -1,8 +1,8 @@
 # Middleware sourcing
 
-This note records the unbuilt middleware: one hand-rolled item and three sourced ones. CORS is
-planned under `v1.middleware`; real client IP and compression wait in the backlog
-(`standards-lab/roadmap/index.toml`).
+This note records the unbuilt middleware: one hand-rolled item and three sourced ones. All three
+sourced ones are planned under `v1.middleware` (`standards-lab/roadmap/v1.middleware.toml`), where
+real client IP and compression each wait for a trigger.
 
 The sourcing section of `architecture/standards/go-elemental/principles/dependencies.md` decides
 whether a middleware is hand-rolled or sourced, and the README states where each kind lives.
@@ -27,8 +27,8 @@ go-observability.
 
 ## What triggers each sourced middleware
 
-Each waits on a consumer. The session that meets the trigger for a backlog item moves it to a
-task under `v1.middleware`.
+Each waits on a consumer. The session that meets a trigger adds that middleware as a task under
+`v1.middleware`.
 
 - **Real client IP**: a reverse proxy or load balancer in front of the service, or a consumer
   that needs a trusted client identity, such as geo-blocking, abuse detection, or an audit trail
