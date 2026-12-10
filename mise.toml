@@ -3,9 +3,9 @@
 task.run_auto_install = false
 
 [tools]
-"github:standards-lab/claude-plugins" = { version = "0.26.0", version_prefix = "marathon/v" }
-go = "1.27.4"
-golangci-lint = "2.15.0"
+"github:standards-lab/claude-plugins" = { version = "0.27.0", version_prefix = "marathon/v" }
+go = "1.27.5"
+golangci-lint = "2.16.0"
 jq = "1.8.2"
 
 [env]
@@ -14,7 +14,7 @@ HOLDS = '''
 '''
 
 [tasks.upgrade]
-description = "Bump the mise tools, then each module's go directive (to the current Go minor, with no toolchain line) and direct requirements, with a tidy, then the action pins, to their latest, but a held one; rewrites mise.toml, go.mod, go.sum, and the workflows"
+description = "Bump the mise tools, then each module's go directive (to the current Go minor, with no toolchain line) and direct and tool requirements, with a tidy, then the action pins, to their latest, but a held one; rewrites mise.toml, go.mod, go.sum, and the workflows"
 run = "scripts/currency.sh upgrade"
 
 [tasks.fmt]

@@ -6,6 +6,12 @@ All notable changes to `github.com/standards-lab/go-web-sdk` are documented here
 
 ## [Unreleased]
 
+### Changed
+
+- `mise run currency` and `mise run upgrade` run the shared `scripts/currency.sh` as sqlate,
+  go-core, go-storage, and go-messaging now carry it. It reports each module's go directive, its
+  toolchain line, and its direct and Go tool requirements, not every indirect requirement.
+
 ## [v0.21.0] - 2026-12-02
 
 ### Changed
