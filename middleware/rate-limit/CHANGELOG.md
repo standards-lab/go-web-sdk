@@ -8,16 +8,19 @@ only; the base module keeps its own.
 
 ## [Unreleased]
 
+## [v0.6.0] - 2026-12-10
+
 ### Changed
 
 - **Breaking:** The `go-core` requirement is v0.15.0, which pulls v0.13.0's raise break into
   every importer's build: `EventKind.Raise` takes a trailing `event.RaiseOptions`. The
   middleware doesn't call it. v0.15.0 also adds `event.EncodeJSON` and `event.DecodeJSON`.
-- **Breaking:** The `go-web-sdk` requirement is v0.21.0, which carries the same go-core
+- **Breaking:** The `go-web-sdk` requirement is v0.22.0, which carries the same go-core
   requirement, adds `web.NewClient`, package `upload`, and `web.EventStream`, has
   `Server.Start` carry the run context into each request's context as a value, not as its
-  parent, and has `upload.Handler` take a creation that carries no `Content-Type`. The
-  middleware's own behavior is unchanged.
+  parent, has `upload.Handler` take a creation that carries no `Content-Type`, and has
+  `web.DecodeJSON` refuse a body holding invalid UTF-8 or an unpaired surrogate escape with a
+  400. The middleware's own behavior is unchanged.
 - The middleware's tests sit in `middleware/rate-limit/test/` as an external test package. No
   exported API changes.
 
@@ -92,7 +95,8 @@ The first release of the rate-limiting middleware, against
   `Retry-After` header. `Config` loads through go-core's config contract under the block
   `rate_limit`, defaulting to 300 requests per minute.
 
-[Unreleased]: https://github.com/standards-lab/go-web-sdk/compare/middleware/rate-limit/v0.5.0...HEAD
+[Unreleased]: https://github.com/standards-lab/go-web-sdk/compare/middleware/rate-limit/v0.6.0...HEAD
+[v0.6.0]: https://github.com/standards-lab/go-web-sdk/compare/middleware/rate-limit/v0.5.0...middleware/rate-limit/v0.6.0
 [v0.5.0]: https://github.com/standards-lab/go-web-sdk/compare/middleware/rate-limit/v0.4.0...middleware/rate-limit/v0.5.0
 [v0.4.0]: https://github.com/standards-lab/go-web-sdk/compare/middleware/rate-limit/v0.3.0...middleware/rate-limit/v0.4.0
 [v0.3.0]: https://github.com/standards-lab/go-web-sdk/compare/middleware/rate-limit/v0.2.0...middleware/rate-limit/v0.3.0
