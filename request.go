@@ -1,7 +1,10 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -68,24 +71,44 @@ func PathUUID(r *http.Request, name string) (string, error) {
 
 // DecodeJSON reads the request body as exactly one JSON value of type T,
 // bounded at limit bytes and with unknown fields rejected, so a misspelled
-// field cannot silently change a command's meaning. A body that fails these
-// checks, or is empty, is a *[BodyError]; a caller whose body is optional
-// checks r.ContentLength first.
+// field cannot silently change a command's meaning. Every string, object
+// names included, must be valid UTF-8 with no unpaired surrogate escape such
+// as \ud800, so a value that would decode only by substituting U+FFFD is
+// refused rather than stored altered. A body that fails these checks, or is
+// empty, is a *[BodyError]; a caller whose body is optional checks
+// r.ContentLength first.
 func DecodeJSON[T any](w http.ResponseWriter, r *http.Request, limit int64) (T, error) {
 	var v T
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&v); err != nil {
-		return v, bodyError(err)
+	body := &recordingReader{r: http.MaxBytesReader(w, r.Body, limit)}
+	dec := jsontext.NewDecoder(body,
+		json.DefaultOptionsV1(),
+		jsontext.AllowInvalidUTF8(false),
+		jsonv2.RejectUnknownMembers(true),
+	)
+	if err := jsonv2.UnmarshalDecode(dec, &v); err != nil {
+		return v, bodyError(cmp.Or(body.err, err))
 	}
-	_, err := dec.Token()
-	if errors.Is(err, io.EOF) {
+	_, err := dec.ReadToken()
+	switch {
+	case errors.Is(err, io.EOF):
 		return v, nil
-	}
-	if _, syntax := errors.AsType[*json.SyntaxError](err); err != nil && !syntax {
-		return v, bodyError(err)
+	case body.err != nil:
+		return v, bodyError(body.err)
 	}
 	return v, &BodyError{Reason: "unexpected data after the JSON value"}
+}
+
+type recordingReader struct {
+	r   io.Reader
+	err error
+}
+
+func (rr *recordingReader) Read(p []byte) (int, error) {
+	n, err := rr.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		rr.err = err
+	}
+	return n, err
 }
 
 // Upload is a raw request body declared by its own headers: the
