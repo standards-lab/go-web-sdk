@@ -127,7 +127,6 @@ func TestDecodeJSON_RejectsWithReason(t *testing.T) {
 		"trailing text":            `{"name": "widget"} extra`,
 		"empty":                    ``,
 		"invalid UTF-8 in a value": "{\"name\": \"wid\xffget\"}",
-		"invalid UTF-8 in a name":  "{\"na\xffme\": \"widget\"}",
 		"lone surrogate":           `{"name": "\ud800"}`,
 	}
 	for name, body := range cases {
@@ -146,6 +145,28 @@ func TestDecodeJSON_RejectsWithReason(t *testing.T) {
 			}
 			if !strings.HasPrefix(berr.Error(), "body: ") {
 				t.Errorf("Error() = %q, want the body: prefix", berr.Error())
+			}
+		})
+	}
+}
+
+func TestDecodeJSON_RefusesBadNamesInAnyTarget(t *testing.T) {
+	cases := map[string]struct {
+		body string
+		want string
+	}{
+		"invalid UTF-8 in a name":  {"{\"na\xffme\": \"widget\"}", "body: invalid UTF-8"},
+		"lone surrogate in a name": {`{"na\ud800me": "widget"}`, `body: invalid surrogate pair "\\ud800me\": \"" in string`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/things", strings.NewReader(c.body))
+
+			_, err := web.DecodeJSON[map[string]string](rec, req, 1<<10)
+
+			if _, ok := errors.AsType[*web.BodyError](err); !ok || err.Error() != c.want {
+				t.Errorf("error = %v, want *BodyError %q", err, c.want)
 			}
 		})
 	}
