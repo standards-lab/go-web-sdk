@@ -6,6 +6,18 @@ All notable changes to `github.com/standards-lab/go-web-sdk` are documented here
 
 ## [Unreleased]
 
+## [v0.22.0] - 2026-12-10
+
+### Changed
+
+- **Breaking:** `web.DecodeJSON` refuses a body whose strings, object names included, hold
+  invalid UTF-8 or an unpaired surrogate escape such as `\ud800`, with a 400 `BodyError`, where it
+  decoded them with U+FFFD in their place. Valid UTF-8 and paired surrogates decode as before. The
+  other refusal reasons, the 413 on an overflow, and the refusal of trailing data are unchanged.
+- `mise run currency` and `mise run upgrade` run the shared `scripts/currency.sh`, the script
+  that sqlate, go-core, and go-storage run. It reports each module's go directive, its
+  toolchain line, and its direct and Go tool requirements, not every indirect requirement.
+
 ## [v0.21.0] - 2026-12-02
 
 ### Changed
@@ -678,7 +690,8 @@ standard library and `github.com/standards-lab/go-core v0.1.0`.
   handler at error before the panic continues, and wraps the `ResponseWriter` so the recorded
   status, `http.ResponseController`, and `io.ReaderFrom` all keep working.
 
-[Unreleased]: https://github.com/standards-lab/go-web-sdk/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/standards-lab/go-web-sdk/compare/v0.22.0...HEAD
+[v0.22.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.21.0...v0.22.0
 [v0.21.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.20.0...v0.21.0
 [v0.20.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.19.0...v0.20.0
 [v0.19.0]: https://github.com/standards-lab/go-web-sdk/compare/v0.18.0...v0.19.0

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -171,11 +172,13 @@ func TestServer_ShutdownWaitsForInFlightRequest(t *testing.T) {
 		}
 	})
 
+	var finished atomic.Bool
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /slow", func(w http.ResponseWriter, _ *http.Request) {
 		close(started)
 		<-release
 		_ = web.WriteJSON(w, http.StatusOK, map[string]string{"status": "done"})
+		finished.Store(true)
 	})
 
 	srv := startTestServer(t, mux)
@@ -198,19 +201,19 @@ func TestServer_ShutdownWaitsForInFlightRequest(t *testing.T) {
 
 	recvOrFail(t, started, "the handler to start")
 
-	shutdown := make(chan error, 1)
+	type shutdownResult struct {
+		err      error
+		finished bool
+	}
+	shutdown := make(chan shutdownResult, 1)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), failsafe)
 		defer cancel()
-		shutdown <- srv.Shutdown(ctx)
+		err := srv.Shutdown(ctx)
+		shutdown <- shutdownResult{err: err, finished: finished.Load()}
 	}()
 
-	select {
-	case err := <-shutdown:
-		t.Fatalf("Shutdown returned (%v) while a request was in flight", err)
-	case <-time.After(50 * time.Millisecond):
-	}
-
+	waitUntilRefused(t, srv.Addr())
 	close(release)
 
 	got := recvOrFail(t, done, "the in-flight request to complete")
@@ -220,9 +223,26 @@ func TestServer_ShutdownWaitsForInFlightRequest(t *testing.T) {
 	if got.status != http.StatusOK {
 		t.Errorf("status = %d, want 200 — the request was cut off", got.status)
 	}
-	if err := recvOrFail(t, shutdown, "Shutdown to return"); err != nil {
-		t.Errorf("Shutdown: %v", err)
+	res := recvOrFail(t, shutdown, "Shutdown to return")
+	if res.err != nil {
+		t.Errorf("Shutdown: %v", res.err)
 	}
+	if !res.finished {
+		t.Error("Shutdown returned before the in-flight handler finished")
+	}
+}
+
+func waitUntilRefused(t *testing.T, addr string) {
+	t.Helper()
+	deadline := time.Now().Add(failsafe)
+	for time.Now().Before(deadline) {
+		conn, err := net.DialTimeout("tcp", addr, time.Until(deadline))
+		if err != nil {
+			return
+		}
+		_ = conn.Close()
+	}
+	t.Fatalf("%s still accepted connections after Shutdown began", addr)
 }
 
 func TestServer_ErrClosesAfterCleanShutdown(t *testing.T) {

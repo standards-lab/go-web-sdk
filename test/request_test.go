@@ -120,12 +120,14 @@ func TestDecodeJSON_ReadsOneValue(t *testing.T) {
 
 func TestDecodeJSON_RejectsWithReason(t *testing.T) {
 	cases := map[string]string{
-		"unknown field":  `{"name": "widget", "colour": "red"}`,
-		"malformed":      `{"name": "widget",`,
-		"wrong type":     `{"name": "widget", "count": "three"}`,
-		"trailing value": `{"name": "widget"} {"name": "gadget"}`,
-		"trailing text":  `{"name": "widget"} extra`,
-		"empty":          ``,
+		"unknown field":            `{"name": "widget", "colour": "red"}`,
+		"malformed":                `{"name": "widget",`,
+		"wrong type":               `{"name": "widget", "count": "three"}`,
+		"trailing value":           `{"name": "widget"} {"name": "gadget"}`,
+		"trailing text":            `{"name": "widget"} extra`,
+		"empty":                    ``,
+		"invalid UTF-8 in a value": "{\"name\": \"wid\xffget\"}",
+		"lone surrogate":           `{"name": "\ud800"}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -145,6 +147,81 @@ func TestDecodeJSON_RejectsWithReason(t *testing.T) {
 				t.Errorf("Error() = %q, want the body: prefix", berr.Error())
 			}
 		})
+	}
+}
+
+func TestDecodeJSON_RefusesBadNamesInAnyTarget(t *testing.T) {
+	cases := map[string]struct {
+		body string
+		want string
+	}{
+		"invalid UTF-8 in a name":  {"{\"na\xffme\": \"widget\"}", "body: invalid UTF-8"},
+		"lone surrogate in a name": {`{"na\ud800me": "widget"}`, `body: invalid surrogate pair "\\ud800me\": \"" in string`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/things", strings.NewReader(c.body))
+
+			_, err := web.DecodeJSON[map[string]string](rec, req, 1<<10)
+
+			if _, ok := errors.AsType[*web.BodyError](err); !ok || err.Error() != c.want {
+				t.Errorf("error = %v, want *BodyError %q", err, c.want)
+			}
+		})
+	}
+}
+
+func TestDecodeJSON_ReadsValidUTF8AndPairedSurrogates(t *testing.T) {
+	cases := map[string]struct {
+		body string
+		want string
+	}{
+		"multi-byte UTF-8": {`{"name": "héllo 😀"}`, "héllo 😀"},
+		"paired surrogate": {`{"name": "\ud83d\ude00"}`, "😀"},
+		"escaped BMP":      {`{"name": "\u00e9"}`, "é"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, _, err := decode(t, c.body, 1<<10)
+			if err != nil {
+				t.Fatalf("DecodeJSON: %v", err)
+			}
+			if got.Name != c.want {
+				t.Errorf("Name = %q, want %q", got.Name, c.want)
+			}
+		})
+	}
+}
+
+func TestDecodeJSON_KeepsItsReasons(t *testing.T) {
+	cases := map[string]struct {
+		body string
+		want string
+	}{
+		"unknown field": {`{"name": "widget", "colour": "red"}`, `body: json: unknown field "colour"`},
+		"wrong type":    {`{"name": "widget", "count": "three"}`, "body: json: cannot unmarshal string into Go struct field command.count of type int"},
+		"empty":         {``, "body: empty body"},
+		"truncated":     {`{"name": "widget",`, "body: unexpected EOF"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, _, err := decode(t, c.body, 1<<10)
+			if err == nil || err.Error() != c.want {
+				t.Errorf("error = %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+func TestDecodeJSON_AcceptsV1Leniencies(t *testing.T) {
+	got, _, err := decode(t, `{"NAME": "widget", "count": 1, "count": 2}`, 1<<10)
+	if err != nil {
+		t.Fatalf("DecodeJSON: %v", err)
+	}
+	want := command{Name: "widget", Count: 2}
+	if got != want {
+		t.Errorf("value = %+v, want %+v", got, want)
 	}
 }
 
@@ -173,7 +250,7 @@ func TestDecodeJSON_ReadErrorAfterTheValueIsReported(t *testing.T) {
 	if !ok {
 		t.Fatalf("error = %v, want *BodyError", err)
 	}
-	if berr.TooLarge || !strings.Contains(berr.Reason, "connection reset") {
+	if berr.TooLarge || berr.Reason != "connection reset" {
 		t.Errorf("BodyError = %+v, want the read's error as the reason", berr)
 	}
 }
@@ -206,6 +283,18 @@ func TestDecodeJSON_OverflowIsTooLarge(t *testing.T) {
 	}
 }
 
+func TestDecodeJSON_OverflowAfterTheValueIsTooLarge(t *testing.T) {
+	_, _, err := decode(t, `{"name": "x"}`+strings.Repeat(" ", 64), 16)
+
+	berr, ok := errors.AsType[*web.BodyError](err)
+	if !ok {
+		t.Fatalf("error = %v, want *BodyError", err)
+	}
+	if !berr.TooLarge || berr.Reason != "exceeds the 16-byte limit" {
+		t.Errorf("BodyError = %+v, want TooLarge naming the limit", berr)
+	}
+}
+
 func TestDecodeJSON_OverflowAnswers413WithTheReason(t *testing.T) {
 	body := `{"name": "` + strings.Repeat("x", 64) + `"}`
 	_, rec, err := decode(t, body, 16)
@@ -231,18 +320,30 @@ func TestDecodeJSON_OverflowAnswers413WithTheReason(t *testing.T) {
 }
 
 func TestDecodeJSON_RejectionAnswers400(t *testing.T) {
-	_, rec, err := decode(t, `{"colour": "red"}`, 1<<10)
-	if err == nil {
-		t.Fatal("DecodeJSON: want an error")
+	bodies := map[string]string{
+		"unknown field":  `{"colour": "red"}`,
+		"invalid UTF-8":  "{\"name\": \"wid\xffget\"}",
+		"lone surrogate": `{"name": "\ud800"}`,
 	}
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			ew := web.NewErrorWriter(discard)
+			h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if _, err := web.DecodeJSON[command](w, r, 1<<10); err != nil {
+					if werr := ew.Write(w, r, err); werr != nil {
+						t.Errorf("Write: %v", werr)
+					}
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
+			})
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/things", strings.NewReader(body)))
 
-	ew := web.NewErrorWriter(discard)
-	req := httptest.NewRequest(http.MethodPost, "/things", nil)
-	if werr := ew.Write(rec, req, err); werr != nil {
-		t.Fatalf("Write: %v", werr)
-	}
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+			}
+		})
 	}
 }
 

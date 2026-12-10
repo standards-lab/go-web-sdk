@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Report every mise tool, Go version, requirement, and action pin behind its latest, a held one with its reason, then the upload draft revision behind datatracker's latest; writes nothing"
+#MISE description="Report every mise tool, Go version, toolchain line, direct and tool requirement, and action pin behind its latest, a held one with its reason, then the upload draft revision behind datatracker's latest; writes nothing"
 # Both reports run, and currency fails if either reports.
 # See architecture/standards/go-elemental/principles/release-and-ci.md
 set -u

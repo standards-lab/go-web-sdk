@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/standards-lab/go-core/sse"
@@ -724,51 +725,57 @@ func (w *watchedRecorder) snapshot() string {
 }
 
 func TestEventStream_KeepAlivesStopWhenServeReturns(t *testing.T) {
-	const keepAlive = time.Millisecond
-	es := keepAliveStream(t, keepAlive)
-	w := newWatchedRecorder()
-	err := es.Serve(w, httptest.NewRequest(http.MethodGet, "/", nil), func(context.Context, *web.EventSender) error {
-		return waitOrTimeout(w.wrote)
+	synctest.Test(t, func(t *testing.T) {
+		const keepAlive = time.Second
+		es := keepAliveStream(t, keepAlive)
+		w := newWatchedRecorder()
+		err := es.Serve(w, httptest.NewRequest(http.MethodGet, "/", nil), func(context.Context, *web.EventSender) error {
+			return waitOrTimeout(w.wrote)
+		})
+		if err != nil {
+			t.Fatalf("Serve = %v", err)
+		}
+		body := w.snapshot()
+		if commentLines([]byte(body)) == 0 {
+			t.Fatalf("body = %q, want a keepalive while fn ran", body)
+		}
+		time.Sleep(5 * keepAlive)
+		synctest.Wait()
+		if got := w.snapshot(); got != body {
+			t.Errorf("body grew from %q to %q after Serve returned", body, got)
+		}
 	})
-	if err != nil {
-		t.Fatalf("Serve = %v", err)
-	}
-	body := w.snapshot()
-	if commentLines([]byte(body)) == 0 {
-		t.Fatalf("body = %q, want a keepalive while fn ran", body)
-	}
-	time.Sleep(20 * keepAlive)
-	if got := w.snapshot(); got != body {
-		t.Errorf("body grew from %q to %q after Serve returned", body, got)
-	}
 }
 
 func TestEventStream_KeepAlivesStopWhenTheStreamEnds(t *testing.T) {
-	const keepAlive = time.Millisecond
-	es := keepAliveStream(t, keepAlive)
-	w := newWatchedRecorder()
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	r := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
-	err := es.Serve(w, r, func(ctx context.Context, s *web.EventSender) error {
-		if err := waitOrTimeout(w.wrote); err != nil {
-			return err
+	synctest.Test(t, func(t *testing.T) {
+		const keepAlive = time.Second
+		es := keepAliveStream(t, keepAlive)
+		w := newWatchedRecorder()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		r := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+		err := es.Serve(w, r, func(ctx context.Context, s *web.EventSender) error {
+			if err := waitOrTimeout(w.wrote); err != nil {
+				return err
+			}
+			cancel()
+			<-ctx.Done()
+			if err := s.Send(numbered(0)); err == nil {
+				t.Error("Send after the stream's context ended = nil, want an error")
+			}
+			body := w.snapshot()
+			time.Sleep(5 * keepAlive)
+			synctest.Wait()
+			if got := w.snapshot(); got != body {
+				t.Errorf("body grew from %q to %q after the stream's context ended", body, got)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("Serve = %v", err)
 		}
-		cancel()
-		<-ctx.Done()
-		if err := s.Send(numbered(0)); err == nil {
-			t.Error("Send after the stream's context ended = nil, want an error")
-		}
-		body := w.snapshot()
-		time.Sleep(20 * keepAlive)
-		if got := w.snapshot(); got != body {
-			t.Errorf("body grew from %q to %q after the stream's context ended", body, got)
-		}
-		return nil
 	})
-	if err != nil {
-		t.Fatalf("Serve = %v", err)
-	}
 }
 
 func TestEventStream_PanicsOnADefect(t *testing.T) {
