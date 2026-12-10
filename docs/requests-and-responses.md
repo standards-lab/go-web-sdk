@@ -12,7 +12,7 @@ deadlines in [`transfer.go`](../transfer.go), and the event stream in
 - `IfMatch` takes base-10 digits with an optional leading `-`: `strconv.ParseInt`'s syntax
   without the `+` it also accepts.
 - `DecodeJSON` decodes through `encoding/json/jsontext` with `encoding/json`'s v1 options, so
-  names match case-insensitively, a duplicate name keeps its last value, and the refusals read as
+  names match case-insensitively, a duplicate name keeps its last value, and its error texts match
   v1's. It sets `jsontext.AllowInvalidUTF8(false)` over them, so invalid UTF-8 and an unpaired
   surrogate escape are a 400: v1 replaces either with U+FFFD, and a handler would act on a value
   other than the one the client sent.
@@ -20,10 +20,11 @@ deadlines in [`transfer.go`](../transfer.go), and the event stream in
   data; any other error is the read failing, an overflow included, and is reported as itself.
   An overflow names the limit the read hit, the tighter of `DecodeJSON`'s and an outer
   `middleware.BodyLimit`'s.
-- A truncated body keeps `json.Decoder`'s reason, `unexpected EOF`. The v1 options report
-  truncation as a `*json.SyntaxError` reading `unexpected end of JSON input`, `json.Unmarshal`'s
-  text, and it wraps nothing: the `io.ErrUnexpectedEOF` beneath is replaced before
-  `UnmarshalDecode` returns, so `DecodeJSON` recognizes that exact message.
+- A truncated body is refused with `json.Decoder`'s reason, `unexpected EOF`. The v1 options
+  report truncation as a `*json.SyntaxError` with `json.Unmarshal`'s text, `unexpected end of
+  JSON input`, and that error wraps nothing, because `UnmarshalDecode` replaces the
+  `io.ErrUnexpectedEOF` beneath it before returning. `DecodeJSON` therefore recognizes truncation
+  by that exact message.
 
 ## The object response
 
