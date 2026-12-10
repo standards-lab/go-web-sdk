@@ -10,9 +10,8 @@ All notable changes to `github.com/standards-lab/go-web-sdk` are documented here
 
 - **Breaking:** `web.DecodeJSON` refuses a body whose strings, object names included, hold
   invalid UTF-8 or an unpaired surrogate escape such as `\ud800`, with a 400 `BodyError`, where it
-  decoded them with U+FFFD in their place. Valid UTF-8 and paired surrogates decode as before. A
-  truncated body's reason reads `unexpected end of JSON input` in place of `unexpected EOF`; every
-  other reason, the 413 on an overflow, and the refusal of trailing data are unchanged.
+  decoded them with U+FFFD in their place. Valid UTF-8 and paired surrogates decode as before, and
+  the other reasons, the 413 on an overflow, and the refusal of trailing data are unchanged.
 - `mise run currency` and `mise run upgrade` run the shared `scripts/currency.sh` as sqlate,
   go-core, go-storage, and go-messaging now carry it. It reports each module's go directive, its
   toolchain line, and its direct and Go tool requirements, not every indirect requirement.

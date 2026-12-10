@@ -20,8 +20,10 @@ deadlines in [`transfer.go`](../transfer.go), and the event stream in
   data; any other error is the read failing, an overflow included, and is reported as itself.
   An overflow names the limit the read hit, the tighter of `DecodeJSON`'s and an outer
   `middleware.BodyLimit`'s.
-- A truncated body is refused as `unexpected end of JSON input`, jsontext's reason, where v1's
-  `json.Decoder` said `unexpected EOF`.
+- A truncated body keeps `json.Decoder`'s reason, `unexpected EOF`. The v1 options report
+  truncation as a `*json.SyntaxError` reading `unexpected end of JSON input`, `json.Unmarshal`'s
+  text, and it wraps nothing: the `io.ErrUnexpectedEOF` beneath is replaced before
+  `UnmarshalDecode` returns, so `DecodeJSON` recognizes that exact message.
 
 ## The object response
 

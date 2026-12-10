@@ -163,5 +163,13 @@ func bodyError(err error) *BodyError {
 	if errors.Is(err, io.EOF) {
 		return &BodyError{Reason: "empty body"}
 	}
+	if truncated(err) {
+		return &BodyError{Reason: io.ErrUnexpectedEOF.Error()}
+	}
 	return &BodyError{Reason: err.Error()}
+}
+
+func truncated(err error) bool {
+	serr, ok := errors.AsType[*json.SyntaxError](err)
+	return ok && serr.Error() == "unexpected end of JSON input"
 }

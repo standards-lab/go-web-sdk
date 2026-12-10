@@ -181,7 +181,7 @@ func TestDecodeJSON_KeepsItsReasons(t *testing.T) {
 		"unknown field": {`{"name": "widget", "colour": "red"}`, `body: json: unknown field "colour"`},
 		"wrong type":    {`{"name": "widget", "count": "three"}`, "body: json: cannot unmarshal string into Go struct field command.count of type int"},
 		"empty":         {``, "body: empty body"},
-		"truncated":     {`{"name": "widget",`, "body: unexpected end of JSON input"},
+		"truncated":     {`{"name": "widget",`, "body: unexpected EOF"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
